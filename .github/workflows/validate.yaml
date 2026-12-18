@@ -31,6 +31,8 @@ jobs:
         run: |
           kubectl kustomize deploy > /dev/null
           # the component must apply on top of the platform Vault CR
+          # kustomize only accepts relative component paths: place the local component next to the Vault dir
           git clone --depth 1 https://github.com/fkdevopsdotsite/hub-platform-gitops.git /tmp/hub || exit 0
-          sed -i 's#https://github.com/fkdevopsdotsite/iam-keycloak-gitops//vault-component?ref=main#'"$PWD"'/vault-component#' /tmp/hub/platform/vault/kustomization.yaml
-          kubectl kustomize --load-restrictor LoadRestrictionsNone /tmp/hub/platform/vault > /dev/null
+          cp -r vault-component /tmp/hub/platform/vault-component
+          sed -i 's#https://github.com/fkdevopsdotsite/iam-keycloak-gitops//vault-component?ref=main#../vault-component#' /tmp/hub/platform/vault/kustomization.yaml
+          kubectl kustomize /tmp/hub/platform/vault > /dev/null
