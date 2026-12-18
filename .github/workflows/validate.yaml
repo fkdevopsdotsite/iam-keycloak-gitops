@@ -1,0 +1,36 @@
+name: validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+
+      - name: Fragments merge cleanly and vault-component is up to date
+        run: python scripts/merge_vault_policies.py --check
+
+      - name: Unit tests
+        run: python -m pytest -q
+
+      - name: Realm JSON is valid
+        run: python -c "import json,glob; [json.load(open(f)) for f in glob.glob('deploy/realms/*.json')]"
+
+      - name: kustomize build
+        run: |
+          kubectl kustomize deploy > /dev/null
+          # the component must apply on top of the platform Vault CR
+          git clone --depth 1 https://github.com/fkdevopsdotsite/hub-platform-gitops.git /tmp/hub || exit 0
+          sed -i 's#https://github.com/fkdevopsdotsite/iam-keycloak-gitops//vault-component?ref=main#'"$PWD"'/vault-component#' /tmp/hub/platform/vault/kustomization.yaml
+          kubectl kustomize --load-restrictor LoadRestrictionsNone /tmp/hub/platform/vault > /dev/null

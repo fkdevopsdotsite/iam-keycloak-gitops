@@ -1,0 +1,67 @@
+# Idempotent realm import. ArgoCD replaces the Job on every sync (hook) so realm changes apply.
+# Secrets are resolved at admission by the Bank-Vaults webhook (role keycloak-config-cli):
+#   secret/platform/keycloak#admin_password        Keycloak bootstrap admin (set by platform-admins)
+#   secret/platform/oidc/<client>#client_secret    one per confidential OIDC client
+#   secret/platform/keycloak#kalous78_initial_password  initial temporary password for the first admin
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: keycloak-config-cli
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 5
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      annotations:
+        vault.security.banzaicloud.io/vault-addr: https://vault.vault:8200
+        vault.security.banzaicloud.io/vault-role: keycloak-config-cli
+        vault.security.banzaicloud.io/vault-path: kubernetes
+        vault.security.banzaicloud.io/vault-tls-secret: vault-tls
+        vault.security.banzaicloud.io/vault-tls-secret-namespace: vault
+    spec:
+      serviceAccountName: keycloak-config-cli
+      restartPolicy: OnFailure
+      containers:
+        - name: keycloak-config-cli
+          image: adorsys/keycloak-config-cli:6.6.0-26
+          env:
+            - { name: KEYCLOAK_URL, value: https://keycloak.hub.fkdevops.site }
+            - { name: KEYCLOAK_USER, value: admin }
+            - { name: KEYCLOAK_PASSWORD, value: "vault:secret/data/platform/keycloak#admin_password" }
+            - { name: KEYCLOAK_AVAILABILITYCHECK_ENABLED, value: "true" }
+            - { name: KEYCLOAK_AVAILABILITYCHECK_TIMEOUT, value: 300s }
+            - { name: IMPORT_FILES_LOCATIONS, value: /config/*.json }
+            - { name: IMPORT_VARSUBSTITUTION_ENABLED, value: "true" }
+            - { name: IMPORT_MANAGED_GROUP, value: full }
+            - { name: IMPORT_MANAGED_CLIENT, value: full }
+            - { name: IMPORT_MANAGED_CLIENT_SCOPE, value: full }
+            - { name: IMPORT_CACHE_ENABLED, value: "true" }
+            - { name: OIDC_SECRET_VAULT, value: "vault:secret/data/platform/oidc/vault#client_secret" }
+            - { name: OIDC_SECRET_ARGOCD, value: "vault:secret/data/platform/oidc/argocd#client_secret" }
+            - { name: OIDC_SECRET_BACKSTAGE, value: "vault:secret/data/platform/oidc/backstage#client_secret" }
+            - { name: OIDC_SECRET_GRAFANA, value: "vault:secret/data/platform/oidc/grafana#client_secret" }
+            - { name: KALOUS78_INITIAL_PASSWORD, value: "vault:secret/data/platform/keycloak#kalous78_initial_password" }
+          volumeMounts:
+            - { name: realms, mountPath: /config, readOnly: true }
+            - { name: platform-ca, mountPath: /etc/ssl/certs/platform-ca.crt, subPath: ca.crt, readOnly: true }
+          # keycloak-config-cli is a JVM app: add the platform CA to the Java truststore at start
+          command: [/bin/sh, -c]
+          args:
+            - >-
+              keytool -importcert -noprompt -trustcacerts -alias platform-ca
+              -file /etc/ssl/certs/platform-ca.crt -keystore /tmp/truststore.jks -storepass changeit &&
+              exec java -Djavax.net.ssl.trustStore=/tmp/truststore.jks -Djavax.net.ssl.trustStorePassword=changeit
+              -jar /app/keycloak-config-cli.jar
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+      volumes:
+        - name: realms
+          configMap:
+            name: keycloak-realms
+        - name: platform-ca
+          configMap:
+            name: platform-ca   # distributed by trust-manager (Vault PKI CA)

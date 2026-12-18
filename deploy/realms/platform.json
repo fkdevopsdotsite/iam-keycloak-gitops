@@ -1,0 +1,115 @@
+{
+  "realm": "platform",
+  "enabled": true,
+  "displayName": "fkdevops.site Platform",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 900,
+  "ssoSessionIdleTimeout": 28800,
+  "ssoSessionMaxLifespan": 43200,
+  "groups": [
+    { "name": "platform-admins", "attributes": { "description": ["Platform administrators – Vault platform/*, ArgoCD admin, Grafana Admin"] } },
+    { "name": "dev-team-alpha",  "attributes": { "description": ["Team Alpha – Node.js services"] } },
+    { "name": "dev-team-beta",   "attributes": { "description": ["Team Beta – Go services"] } }
+  ],
+  "users": [
+    {
+      "username": "kalous78",
+      "enabled": true,
+      "email": "kalous78@users.noreply.github.com",
+      "emailVerified": true,
+      "groups": ["/platform-admins", "/dev-team-alpha"],
+      "credentials": [
+        { "type": "password", "value": "$(env:KALOUS78_INITIAL_PASSWORD)", "temporary": true }
+      ]
+    }
+  ],
+  "clientScopes": [
+    {
+      "name": "groups",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "false" },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "defaultDefaultClientScopes": ["openid", "profile", "email", "roles", "web-origins", "acr", "groups"],
+  "clients": [
+    {
+      "clientId": "vault",
+      "name": "HashiCorp Vault",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "$(env:OIDC_SECRET_VAULT)",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "rootUrl": "https://vault.hub.fkdevops.site",
+      "redirectUris": [
+        "https://vault.hub.fkdevops.site/ui/vault/auth/oidc/oidc/callback",
+        "https://vault.hub.fkdevops.site/oidc/callback",
+        "http://localhost:8250/oidc/callback"
+      ],
+      "defaultClientScopes": ["openid", "profile", "email", "groups"]
+    },
+    {
+      "clientId": "argocd",
+      "name": "Argo CD",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "$(env:OIDC_SECRET_ARGOCD)",
+      "standardFlowEnabled": true,
+      "rootUrl": "https://argocd.hub.fkdevops.site",
+      "redirectUris": ["https://argocd.hub.fkdevops.site/auth/callback", "http://localhost:8085/auth/callback"],
+      "defaultClientScopes": ["openid", "profile", "email", "groups"]
+    },
+    {
+      "clientId": "kargo",
+      "name": "Kargo",
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "+" },
+      "rootUrl": "https://kargo.hub.fkdevops.site",
+      "redirectUris": ["https://kargo.hub.fkdevops.site/login", "http://localhost:*/auth/callback"],
+      "webOrigins": ["https://kargo.hub.fkdevops.site"],
+      "defaultClientScopes": ["openid", "profile", "email", "groups"]
+    },
+    {
+      "clientId": "backstage",
+      "name": "Backstage",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "$(env:OIDC_SECRET_BACKSTAGE)",
+      "standardFlowEnabled": true,
+      "rootUrl": "https://backstage.hub.fkdevops.site",
+      "redirectUris": ["https://backstage.hub.fkdevops.site/api/auth/oidc/handler/frame"],
+      "defaultClientScopes": ["openid", "profile", "email", "groups"]
+    },
+    {
+      "clientId": "grafana",
+      "name": "Grafana",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "$(env:OIDC_SECRET_GRAFANA)",
+      "standardFlowEnabled": true,
+      "rootUrl": "https://grafana.hub.fkdevops.site",
+      "redirectUris": ["https://grafana.hub.fkdevops.site/login/generic_oauth"],
+      "defaultClientScopes": ["openid", "profile", "email", "groups"]
+    }
+  ]
+}

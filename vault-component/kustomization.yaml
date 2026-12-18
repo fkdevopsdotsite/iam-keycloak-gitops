@@ -1,0 +1,13 @@
+# Kustomize Component referenced by hub-platform-gitops/platform/vault/kustomization.yaml:
+#   components:
+#     - https://github.com/fkdevopsdotsite/iam-keycloak-gitops//vault-component?ref=main
+# Appends developer-group and per-application policies/roles to the platform Vault CR.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - path: externalconfig-patch.yaml
+    target:
+      group: vault.banzaicloud.com
+      version: v1alpha1
+      kind: Vault
+      name: vault

@@ -1,0 +1,32 @@
+# Human developers (Keycloak groups dev-team-*): read/write their team's application secrets via the
+# Vault UI/CLI. Team -> apps mapping mirrors github-cac-mgmt/repos.yaml (apps[].team).
+# Workload policies (app-<app>-<env>) are generated into ../apps/ – do not duplicate them here.
+policies:
+  - name: dev-team-alpha-policy
+    rules: |
+      path "secret/data/apps/hello-node/*"     { capabilities = ["create", "read", "update", "delete", "list", "patch"] }
+      path "secret/metadata/apps/hello-node/*" { capabilities = ["read", "list", "delete"] }
+      path "secret/data/platform/*"            { capabilities = ["deny"] }
+  - name: dev-team-beta-policy
+    rules: |
+      path "secret/data/apps/inventory-api/*"     { capabilities = ["create", "read", "update", "delete", "list", "patch"] }
+      path "secret/metadata/apps/inventory-api/*" { capabilities = ["read", "list", "delete"] }
+      path "secret/data/platform/*"               { capabilities = ["deny"] }
+
+# Keycloak group -> Vault external group (OIDC groups claim) -> policy
+groups:
+  - name: dev-team-alpha
+    type: external
+    policies: [dev-team-alpha-policy]
+    metadata: { source: keycloak }
+  - name: dev-team-beta
+    type: external
+    policies: [dev-team-beta-policy]
+    metadata: { source: keycloak }
+group-aliases:
+  - name: dev-team-alpha
+    mountpath: oidc
+    group: dev-team-alpha
+  - name: dev-team-beta
+    mountpath: oidc
+    group: dev-team-beta
